@@ -49,7 +49,7 @@ public class VidaJugador : MonoBehaviour
         Vector3 posicionAtacante
     )
     {
-        if (invulnerable || vidaActual == 0)
+        if (invulnerable || vidaActual == 0 || (Gestor != null && Gestor.EnTransicion))
             return;
 
         if (cantidad <= 0)

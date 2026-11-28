@@ -3,499 +3,278 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
 
-/// Puzzle de secuencia de luces.
-/// Genera una secuencia aleatoria al comenzar.
-/// El jugador debe memorizarla y repetirla.
 public class PuzzleSecuenciaLuces : MonoBehaviour
 {
-    // LUCES
-    [Header("Luces")]
+    [Header("Pilares y aparicion")]
+    [SerializeField] private LuzPuzzle prefabPilar;
+    [SerializeField] private Transform[] puntosAparicion;
+    [Min(1)] [SerializeField] private int maximoPilares = 3;
+    [Tooltip("Pilares antiguos. Sus posiciones sirven mientras configuras los puntos de aparicion.")]
     [SerializeField] private LuzPuzzle[] luces;
-    // PLACA DE PRESION
-    [Header("Placa de Presion")]
-    [Tooltip("Si esta activo, el jugador no podra interactuar con las luces hasta pisar la placa.")]
-    [SerializeField] private bool requierePlacaParaActivar = true;
-    private bool habilitadoPorPlaca = false;
 
-    // SECUENCIA ALEATORIA
+    [Header("Almas")]
+    [Min(1)] [SerializeField] private int almasPorPilar = 3;
+    [Min(0.1f)] [SerializeField] private float radioAbsorcion = 8f;
 
-    [Header("Secuencia Aleatoria")]
-
-    [Tooltip("Cantidad de luces que tendra la secuencia.")]
-    [SerializeField] private int longitudSecuencia = 4;
-
-    [Tooltip("Si esta activo, una misma luz puede aparecer varias veces.")]
-    [SerializeField] private bool permitirRepetidas = false;
-
-    [Tooltip("Si esta activo, genera una secuencia nueva cada vez que el jugador falla.")]
-    [SerializeField] private bool regenerarAlFallar = false;
-
-    [Tooltip("Muestra la secuencia generada en la Console para hacer pruebas.")]
+    [Header("Secuencia")]
+    [SerializeField] private bool regenerarAlFallar;
     [SerializeField] private bool mostrarSecuenciaEnConsola = true;
-
-    private int[] secuenciaCorrecta;
-
-    // PRESENTACION
-    [Header("Presentacion")]
-
-    [SerializeField]
-    private bool reproducirSecuenciaAlIniciar = false; // Desactivado por defecto si usa placa
-
-    [SerializeField]
-    private float duracionPistaEncendida = 0.55f;
-
-    [SerializeField]
-    private float duracionPistaApagada = 0.25f;
-
-    [SerializeField]
-    private float retrasoReinicio = 0.8f;
-
-    // AL RESOLVER
+    [SerializeField] private float duracionPistaEncendida = 0.55f;
+    [SerializeField] private float duracionPistaApagada = 0.25f;
+    [SerializeField] private float retrasoReinicio = 0.8f;
 
     [Header("Al resolver")]
+    [SerializeField] private GameObject puertaOBarrera;
+    [SerializeField] private UnityEvent alResolver;
+    [SerializeField] private GeneradorEnemigos[] generadoresEnemigos;
 
-    [SerializeField]
-    private GameObject puertaOBarrera;
-
-    [SerializeField]
-    private UnityEvent alResolver;
-
-    // ENEMIGOS
-
-    [Header("Enemigos")]
-
-    [Tooltip("Mientras el puzzle no este resuelto, estos generadores siguen creando enemigos.")]
-    [SerializeField]
-    private GeneradorEnemigos[] generadoresEnemigos;
-
-    // ESTADO
-
+    private static readonly List<PuzzleSecuenciaLuces> puzzlesActivos = new();
+    private readonly List<LuzPuzzle> pilares = new();
+    private readonly List<Pose> posiciones = new();
+    private readonly List<int> cargas = new();
+    private int[] secuenciaCorrecta;
     private int paso;
-    private bool resuelto;
-    private bool ocupado;
-
-    private Coroutine reproduccionActiva;
-    private Coroutine gestionErrorActiva;
-
-    // AHORA VALIDA SI LA PLACA YA FUE ACTIVADA
     private bool controladoPorZona;
-
-    public void ConfigurarZona(GeneradorEnemigos[] generadores)
-    {
-        controladoPorZona = true;
-        generadoresEnemigos = generadores;
-        if (puertaOBarrera != null) puertaOBarrera.SetActive(false);
-    }
-
     private bool intentoActivo;
-    public bool AceptaEntrada => intentoActivo && (!requierePlacaParaActivar || habilitadoPorPlaca) && !resuelto && !ocupado;
+    private bool ocupado;
+    private bool resuelto;
+    private bool cargados;
+    private bool posicionesPreparadas;
 
+    public bool AceptaEntrada => intentoActivo && cargados && !ocupado && !resuelto;
     public bool Resuelto => resuelto;
-    // START
+    public int EtapaActual => pilares.Count;
+    public int MaximoPilares => maximoPilares;
+
+    private void OnEnable() => puzzlesActivos.Add(this);
+
     private void Start()
     {
         if (!controladoPorZona) IniciarIntento();
     }
 
+    public void ConfigurarZona(GeneradorEnemigos[] generadores)
+    {
+        controladoPorZona = true;
+        generadoresEnemigos = generadores;
+        PrepararPosiciones();
+        OcultarPilaresAnteriores();
+        if (puertaOBarrera != null) puertaOBarrera.SetActive(false);
+    }
+
+    private void PrepararPosiciones()
+    {
+        if (posicionesPreparadas) return;
+        posiciones.Clear();
+        var puntosUnicos = new HashSet<Transform>();
+        if (puntosAparicion != null)
+        {
+            foreach (Transform punto in puntosAparicion)
+                if (punto != null && puntosUnicos.Add(punto))
+                    posiciones.Add(new Pose(punto.position, punto.rotation));
+        }
+
+        // Compatibilidad con los mapas anteriores, hasta asignar puntos propios.
+        if (posiciones.Count == 0 && luces != null)
+        {
+            foreach (LuzPuzzle luz in luces)
+                if (luz != null && puntosUnicos.Add(luz.transform))
+                    posiciones.Add(new Pose(luz.transform.position, luz.transform.rotation));
+        }
+        posicionesPreparadas = true;
+    }
+
+    private void OcultarPilaresAnteriores()
+    {
+        if (luces == null) return;
+        foreach (LuzPuzzle luz in luces)
+            if (luz != null) luz.gameObject.SetActive(false);
+    }
+
+    public void IniciarIntento() => PrepararRonda(1);
+
+    public void IniciarSiguienteRonda() => PrepararRonda(Mathf.Min(pilares.Count + 1, Mathf.Max(1, maximoPilares)));
+
+    private void PrepararRonda(int cantidad)
+    {
+        FinalizarIntento();
+        PrepararPosiciones();
+        OcultarPilaresAnteriores();
+        if (prefabPilar == null || posiciones.Count < Mathf.Max(1, maximoPilares))
+        {
+            Debug.LogError("Asigna un prefab Pilar y al menos Maximo Pilares puntos de aparicion diferentes.", this);
+            return;
+        }
+
+        for (int i = 0; i < posiciones.Count; i++)
+        {
+            int otro = Random.Range(i, posiciones.Count);
+            (posiciones[i], posiciones[otro]) = (posiciones[otro], posiciones[i]);
+        }
+        intentoActivo = true;
+        for (int i = 0; i < cantidad; i++) AgregarPilar();
+    }
+
     public void FinalizarIntento()
     {
         intentoActivo = false;
-        CancelarSecuencias();
-        resuelto = false;
+        StopAllCoroutines();
         ocupado = false;
-        habilitadoPorPlaca = false;
+        cargados = false;
+        resuelto = false;
         paso = 0;
+        secuenciaCorrecta = null;
+        foreach (LuzPuzzle pilar in pilares)
+        {
+            if (pilar == null) continue;
+            pilar.gameObject.SetActive(false);
+            Destroy(pilar.gameObject);
+        }
+        pilares.Clear();
+        cargas.Clear();
         if (puertaOBarrera != null) puertaOBarrera.SetActive(false);
-        foreach (var luz in luces)
-            if (luz != null) luz.ReiniciarInteraccion();
     }
 
-    public void IniciarIntento()
+    private void AgregarPilar()
     {
-        intentoActivo = true;
-        if (luces == null || luces.Length == 0)
-        {
-            Debug.LogError(
-                "PuzzleSecuenciaLuces: No hay luces configuradas.",
-                this);
-
-            return;
-        }
-
-        // Configuramos cada luz.
-        for (int i = 0; i < luces.Length; i++)
-        {
-            if (luces[i] != null)
-                luces[i].Configurar(this, i);
-        }
-
-        // Generamos la secuencia aleatoria en memoria desde el inicio.
-        GenerarSecuenciaAleatoria();
-
-        // Reproducimos la pista inicial solo si no requiere placa.
-        if (!requierePlacaParaActivar && reproducirSecuenciaAlIniciar && secuenciaCorrecta != null)
-        {
-            IniciarReproduccion();
-        }
-        else
-        {
-            PonerTodasEnReposo();
-        }
-    }
-
-    private void Awake()
-    {
-        // Verificamos si el arreglo está vacío o si sus elementos internos son NULL
-        bool necesitaBuscarLuces = luces == null || luces.Length == 0;
-
-        if (!necesitaBuscarLuces)
-        {
-            int lucesValidas = 0;
-            foreach (LuzPuzzle luz in luces)
-            {
-                if (luz != null) lucesValidas++;
-            }
-
-            // Si todas las posiciones del arreglo son NULL, activamos la búsqueda
-            if (lucesValidas == 0)
-                necesitaBuscarLuces = true;
-        }
-
-        // Si no hay luces válidas asignadas en el Inspector, las busca automáticamente en sus hijos
-        if (necesitaBuscarLuces)
-        {
-            luces = GetComponentsInChildren<LuzPuzzle>(true);
-
-            if (luces != null && luces.Length > 0)
-            {
-                Debug.Log($"[PuzzleSecuenciaLuces] Luces reasignadas automáticamente al reiniciar: {luces.Length} encontradas.", this);
-            }
-        }
-    }
-
-    // ACTIVACION DESDE LA PLACA DE PRESION
-    public void ActivarDesdePlaca()
-    {
-        if (!intentoActivo || resuelto) return;
-
-        // Solo desbloqueamos el permiso, NO reproducimos la secuencia todavia
-        habilitadoPorPlaca = true;
-        Debug.Log("Puzzle desbloqueado por la placa. Esperando a que el jugador se acerque a los totems.");
-    }
-    // DETECCION DE CERCANIA A LOS TOTEMS
-    public void JugadorEntroEnZonaVision()
-    {
-        if (!intentoActivo || resuelto || ocupado) return;
-
-        // Si la placa ya fue pisada y la secuencia no se esta mostrando, la reproducimos ahora
-        if (habilitadoPorPlaca && reproduccionActiva == null)
-        {
-            IniciarReproduccion();
-        }
-    }
-
-    // GENERAR SECUENCIA ALEATORIA
-    private void GenerarSecuenciaAleatoria()
-    {
-        if (luces == null || luces.Length == 0)
-        {
-            Debug.LogError(
-                "PuzzleSecuenciaLuces: No hay luces configuradas.",
-                this);
-
-            secuenciaCorrecta = null;
-            return;
-        }
-
-        List<int> indicesValidos = new List<int>();
-
-        for (int i = 0; i < luces.Length; i++)
-        {
-            if (luces[i] != null)
-                indicesValidos.Add(i);
-        }
-
-        if (indicesValidos.Count == 0)
-        {
-            Debug.LogError(
-                "PuzzleSecuenciaLuces: Todas las luces son NULL.",
-                this);
-
-            secuenciaCorrecta = null;
-            return;
-        }
-
-        if (permitirRepetidas)
-        {
-            int longitud = Mathf.Max(1, longitudSecuencia);
-            secuenciaCorrecta = new int[longitud];
-
-            for (int i = 0; i < secuenciaCorrecta.Length; i++)
-            {
-                int posicionRandom = Random.Range(0, indicesValidos.Count);
-                secuenciaCorrecta[i] = indicesValidos[posicionRandom];
-            }
-        }
-        else
-        {
-            int longitud = Mathf.Clamp(
-                longitudSecuencia,
-                1,
-                indicesValidos.Count);
-
-            for (int i = 0; i < indicesValidos.Count; i++)
-            {
-                int random = Random.Range(i, indicesValidos.Count);
-                int temporal = indicesValidos[i];
-                indicesValidos[i] = indicesValidos[random];
-                indicesValidos[random] = temporal;
-            }
-
-            secuenciaCorrecta = new int[longitud];
-
-            for (int i = 0; i < longitud; i++)
-                secuenciaCorrecta[i] = indicesValidos[i];
-        }
-
+        Pose posicion = posiciones[pilares.Count];
+        LuzPuzzle pilar = Instantiate(prefabPilar, posicion.position, posicion.rotation, transform);
+        pilar.gameObject.SetActive(true);
+        pilar.Configurar(this, pilares.Count);
+        pilar.ConfigurarRango(radioAbsorcion);
+        pilares.Add(pilar);
+        cargas.Add(0);
         paso = 0;
+        cargados = false;
+        ocupado = false;
+        for (int i = 0; i < pilares.Count; i++)
+        {
+            cargas[i] = 0;
+            pilares[i].ReiniciarInteraccion();
+            pilares[i].MostrarCarga(0f);
+        }
+        GenerarSecuencia();
+    }
 
+    // Una muerte entrega una sola alma al pilar pendiente mas cercano del mismo piso.
+    public static void EntregarAlma(Vector3 posicion, GeneradorEnemigos origen)
+    {
+        PuzzleSecuenciaLuces receptor = null;
+        int indice = -1;
+        float distanciaMenor = float.PositiveInfinity;
+        foreach (PuzzleSecuenciaLuces puzzle in puzzlesActivos)
+        {
+            if (!puzzle.intentoActivo || puzzle.resuelto || puzzle.ocupado || puzzle.cargados) continue;
+            if (origen != null && puzzle.controladoPorZona &&
+                System.Array.IndexOf(puzzle.generadoresEnemigos, origen) < 0) continue;
+            for (int i = 0; i < puzzle.pilares.Count; i++)
+            {
+                if (puzzle.cargas[i] >= Mathf.Max(1, puzzle.almasPorPilar)) continue;
+                float distancia = (puzzle.pilares[i].transform.position - posicion).sqrMagnitude;
+                if (distancia > puzzle.radioAbsorcion * puzzle.radioAbsorcion || distancia >= distanciaMenor) continue;
+                distanciaMenor = distancia;
+                receptor = puzzle;
+                indice = i;
+            }
+        }
+        if (receptor != null) receptor.RecibirAlma(indice);
+    }
+
+    private void RecibirAlma(int indice)
+    {
+        cargas[indice]++;
+        pilares[indice].MostrarCarga((float)cargas[indice] / Mathf.Max(1, almasPorPilar));
+        cargados = cargas.TrueForAll(carga => carga >= Mathf.Max(1, almasPorPilar));
+        if (cargados) StartCoroutine(ReproducirSecuencia());
+    }
+
+    private void GenerarSecuencia()
+    {
+        secuenciaCorrecta = new int[pilares.Count];
+        for (int i = 0; i < secuenciaCorrecta.Length; i++) secuenciaCorrecta[i] = i;
+        for (int i = 0; i < secuenciaCorrecta.Length; i++)
+        {
+            int otro = Random.Range(i, secuenciaCorrecta.Length);
+            (secuenciaCorrecta[i], secuenciaCorrecta[otro]) = (secuenciaCorrecta[otro], secuenciaCorrecta[i]);
+        }
         if (mostrarSecuenciaEnConsola)
-        {
-            Debug.Log(
-                "Secuencia generada: " +
-                string.Join(" - ", secuenciaCorrecta),
-                this);
-        }
+            Debug.Log("Etapa " + pilares.Count + ". Orden de pilares (indices desde 0): " + string.Join(" - ", secuenciaCorrecta), this);
     }
 
-    // REPETIR SECUENCIA
-
-    public void RepetirSecuencia()
-    {
-        if (!intentoActivo || resuelto || ocupado)
-            return;
-
-        IniciarReproduccion();
-    }
-
-    private void IniciarReproduccion()
-    {
-        if (resuelto ||
-            reproduccionActiva != null ||
-            secuenciaCorrecta == null ||
-            secuenciaCorrecta.Length == 0)
-        {
-            return;
-        }
-
-        reproduccionActiva =
-            StartCoroutine(ReproducirSecuenciaPista());
-    }
-
-    // JUGADOR ACTIVA UNA LUZ
     public void IntentarActivar(LuzPuzzle luz)
     {
-        if (!AceptaEntrada || luz == null)
-            return;
-
-        if (secuenciaCorrecta == null ||
-            secuenciaCorrecta.Length == 0)
-        {
-            return;
-        }
-
-        if (paso >= secuenciaCorrecta.Length)
-            return;
-
-        int esperado = secuenciaCorrecta[paso];
-
+        if (!AceptaEntrada || luz == null || !pilares.Contains(luz)) return;
         luz.MostrarSeleccionado();
-
-        // ERROR
-        if (luz.Indice != esperado)
+        if (luz.Indice != secuenciaCorrecta[paso])
         {
-            if (gestionErrorActiva == null)
-            {
-                gestionErrorActiva =
-                    StartCoroutine(GestionarError());
-            }
-
+            StartCoroutine(GestionarError());
             return;
         }
-
-        // ACIERTO
         paso++;
-
-        if (paso >= secuenciaCorrecta.Length)
-            GestionarAcierto();
+        if (paso == secuenciaCorrecta.Length) CompletarEtapa();
     }
 
-    // MOSTRAR SECUENCIA
-    private IEnumerator ReproducirSecuenciaPista()
+    private IEnumerator ReproducirSecuencia()
     {
         ocupado = true;
         paso = 0;
-
-        ApagarTodas();
-
+        foreach (LuzPuzzle pilar in pilares) pilar.MostrarApagado();
         yield return new WaitForSeconds(0.4f);
-
-        for (int i = 0; i < secuenciaCorrecta.Length; i++)
+        foreach (int indice in secuenciaCorrecta)
         {
-            if (resuelto || !isActiveAndEnabled)
-                break;
-
-            int indice = secuenciaCorrecta[i];
-
-            if (!EsIndiceValido(indice))
-                continue;
-
-            luces[indice].MostrarPista();
-
+            pilares[indice].MostrarPista();
             yield return new WaitForSeconds(duracionPistaEncendida);
-
-            luces[indice].MostrarApagado();
-
+            pilares[indice].MostrarApagado();
             yield return new WaitForSeconds(duracionPistaApagada);
         }
-
-        if (!resuelto && isActiveAndEnabled)
-            PonerTodasEnReposo();
-
-        ocupado = resuelto;
-        reproduccionActiva = null;
+        foreach (LuzPuzzle pilar in pilares) pilar.MostrarReposo();
+        ocupado = false;
     }
 
-    // ERROR
     private IEnumerator GestionarError()
     {
         ocupado = true;
-
-        if (reproduccionActiva != null)
-        {
-            StopCoroutine(reproduccionActiva);
-            reproduccionActiva = null;
-        }
-
-        foreach (LuzPuzzle luz in luces)
-        {
-            if (luz != null)
-                luz.MostrarError();
-        }
-
+        foreach (LuzPuzzle pilar in pilares) pilar.MostrarError();
         yield return new WaitForSeconds(retrasoReinicio);
-
-        if (resuelto || !isActiveAndEnabled)
-        {
-            gestionErrorActiva = null;
-            yield break;
-        }
-
-        ApagarTodas();
-
-        if (regenerarAlFallar)
-            GenerarSecuenciaAleatoria();
-
-        gestionErrorActiva = null;
-
-        reproduccionActiva =
-            StartCoroutine(ReproducirSecuenciaPista());
+        if (regenerarAlFallar) GenerarSecuencia();
+        yield return ReproducirSecuencia();
     }
 
-    // RESUELTO
-    private void GestionarAcierto()
+    private void CompletarEtapa()
     {
         ocupado = true;
+        foreach (LuzPuzzle pilar in pilares) pilar.MostrarAcierto();
         resuelto = true;
-
-        if (reproduccionActiva != null)
-        {
-            StopCoroutine(reproduccionActiva);
-            reproduccionActiva = null;
-        }
-
-        if (gestionErrorActiva != null)
-        {
-            StopCoroutine(gestionErrorActiva);
-            gestionErrorActiva = null;
-        }
-
-        foreach (LuzPuzzle luz in luces)
-        {
-            if (luz != null)
-                luz.MostrarAcierto();
-        }
-
-        if (puertaOBarrera != null)
-            puertaOBarrera.SetActive(true);
-
-        Debug.Log("Puzzle resuelto con exito.", this);
-
-        DetenerGeneradores();
-
+        if (puertaOBarrera != null) puertaOBarrera.SetActive(true);
+        if (generadoresEnemigos != null)
+            foreach (GeneradorEnemigos generador in generadoresEnemigos)
+                if (generador != null) generador.DetenerGeneracion();
         alResolver?.Invoke();
     }
 
-    // REPOSO
-    private void PonerTodasEnReposo()
+    // Mantiene los enlaces de escenas antiguas. La carga ahora depende de almas.
+    public void ActivarDesdePlaca() { }
+
+    public void JugadorEntroEnZonaVision() => RepetirSecuencia();
+
+    public void RepetirSecuencia()
     {
-        foreach (LuzPuzzle luz in luces)
-        {
-            if (luz != null)
-                luz.MostrarReposo();
-        }
+        if (AceptaEntrada) StartCoroutine(ReproducirSecuencia());
     }
 
-    // APAGAR TODAS
-    private void ApagarTodas()
+    private void OnDisable()
     {
-        foreach (LuzPuzzle luz in luces)
-        {
-            if (luz != null)
-                luz.MostrarApagado();
-        }
+        puzzlesActivos.Remove(this);
+        FinalizarIntento();
     }
 
-    // DETENER GENERADORES
-    private void DetenerGeneradores()
+    private void OnDrawGizmosSelected()
     {
-        if (generadoresEnemigos == null)
-            return;
-
-        foreach (GeneradorEnemigos generador in generadoresEnemigos)
-        {
-            if (generador != null)
-                generador.DetenerGeneracion();
-        }
-    }
-
-    // VALIDAR INDICE
-    private bool EsIndiceValido(int indice)
-    {
-        return luces != null &&
-               indice >= 0 &&
-               indice < luces.Length &&
-               luces[indice] != null;
-    }
-
-    // LIMPIEZA
-    private void OnDisable() => CancelarSecuencias();
-
-    private void CancelarSecuencias()
-    {
-        if (reproduccionActiva != null)
-        {
-            StopCoroutine(reproduccionActiva);
-            reproduccionActiva = null;
-        }
-
-        if (gestionErrorActiva != null)
-        {
-            StopCoroutine(gestionErrorActiva);
-            gestionErrorActiva = null;
-        }
-
-        if (!resuelto)
-            ocupado = false;
+        Gizmos.color = new Color(0.2f, 0.8f, 1f, 0.6f);
+        foreach (LuzPuzzle pilar in pilares)
+            if (pilar != null) Gizmos.DrawWireSphere(pilar.transform.position, radioAbsorcion);
+        if (puntosAparicion == null) return;
+        foreach (Transform punto in puntosAparicion)
+            if (punto != null) Gizmos.DrawWireSphere(punto.position, radioAbsorcion);
     }
 }

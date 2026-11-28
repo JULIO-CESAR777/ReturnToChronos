@@ -147,6 +147,7 @@ public class GeneradorEnemigos : MonoBehaviour
 public class RastreadorEnemigoGenerado : MonoBehaviour
 {
     GeneradorEnemigos duenio;
+    public GeneradorEnemigos Duenio => duenio;
 
     public void Vincular(GeneradorEnemigos generador)
     {

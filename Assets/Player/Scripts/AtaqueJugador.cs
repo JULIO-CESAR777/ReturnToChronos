@@ -52,7 +52,7 @@ public class AtaqueJugador : MonoBehaviour
 
     public void AplicarGolpe()
     {
-        if (attackPoint == null)
+        if (!isActiveAndEnabled || attackPoint == null)
             return;
 
         Collider[] objetivos = Physics.OverlapSphere(

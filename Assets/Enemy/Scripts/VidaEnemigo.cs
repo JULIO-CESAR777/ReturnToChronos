@@ -78,6 +78,8 @@ public class VidaEnemigo : MonoBehaviour
             return;
 
         estaMuerto = true;
+        var rastreador = GetComponent<RastreadorEnemigoGenerado>();
+        PuzzleSecuenciaLuces.EntregarAlma(transform.position, rastreador != null ? rastreador.Duenio : null);
 
         Debug.Log(gameObject.name + " murió.");
 

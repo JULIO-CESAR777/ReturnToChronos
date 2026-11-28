@@ -10100,6 +10100,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1800e370c96df3d4090603e9e08cd3ea, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PuzzleSecuenciaLuces
+  prefabPilar: {fileID: 7865244730625138239, guid: 1c74a9f64370b734481dd0f74b8cf412, type: 3}
+  puntosAparicion: []
+  maximoPilares: 3
+  almasPorPilar: 3
+  radioAbsorcion: 8
   luces:
   - {fileID: 0}
   - {fileID: 0}

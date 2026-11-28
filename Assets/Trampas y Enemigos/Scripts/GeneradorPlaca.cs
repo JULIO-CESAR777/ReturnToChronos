@@ -19,6 +19,7 @@ public class GeneradorPlaca : MonoBehaviour
 
     public void SpawnearPlaca()
     {
+        if (puzzle != null) return;
         if (puntosPosibles == null || puntosPosibles.Length == 0 || prefabPlaca == null)
         {
             Debug.LogWarning("GeneradorPlaca: Faltan referencias o puntos de spawn.", this);
