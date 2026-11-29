@@ -109,6 +109,15 @@ public class VidaJugador : MonoBehaviour
     }
 
     
+    public bool Curar(int cantidad)
+    {
+        if (cantidad <= 0 || vidaActual <= 0 || vidaActual >= vidaMaxima ||
+            (Gestor != null && Gestor.EnTransicion)) return false;
+        vidaActual += Mathf.Min(cantidad, vidaMaxima - vidaActual);
+        ActualizarBarraVida();
+        return true;
+    }
+
     private void ActualizarBarraVida()
     {
         if (imagenVida == null)

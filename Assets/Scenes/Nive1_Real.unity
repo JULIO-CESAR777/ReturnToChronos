@@ -4734,7 +4734,7 @@ Transform:
   m_GameObject: {fileID: 265304211}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -105.5, y: 3, z: -55.9}
+  m_LocalPosition: {x: -119.26, y: 3, z: -33.3}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -11436,7 +11436,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: b162d92ff44a6624aa2451d72461f824, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -1166.1
+      value: -1082.6
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: b162d92ff44a6624aa2451d72461f824, type: 3}
       propertyPath: m_LocalPosition.y
@@ -11444,7 +11444,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: b162d92ff44a6624aa2451d72461f824, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -1339.7
+      value: -1432.4
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: b162d92ff44a6624aa2451d72461f824, type: 3}
       propertyPath: m_LocalRotation.w
@@ -19496,8 +19496,9 @@ MonoBehaviour:
   - {fileID: 115376498}
   - {fileID: 1912436550}
   - {fileID: 265304212}
+  - {fileID: 265304212}
   jugador: {fileID: 1465408537}
-  intervaloAparicion: 3
+  intervaloAparicion: 2.5
   aparecerAlIniciar: 1
   generarActivo: 1
   eliminarVivosAlDetener: 0
@@ -32105,7 +32106,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1926887284}
   m_Layer: 0
-  m_Name: PuntosSpawnDisponibles
+  m_Name: SpawnPilares
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

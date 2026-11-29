@@ -178,8 +178,8 @@ MonoBehaviour:
   luzObjetivo: {fileID: 5060627188128142911}
   renderizadorObjetivo: {fileID: 2455248002628156203}
   multiplicadorIntensidadLuz: 300
-  colorApagado: {r: 0.26415092, g: 0.26415092, b: 0.26415092, a: 0.9137255}
-  colorReposo: {r: 0.6568174, g: 0.66574156, b: 0.6792453, a: 1}
+  colorApagado: {r: 0.26415092, g: 0.26415092, b: 0.26415092, a: 1}
+  colorReposo: {r: 0.4, g: 0.8, b: 1, a: 1}
   colorPista: {r: 1, g: 1, b: 1, a: 1}
   colorSeleccionado: {r: 0.49507785, g: 1, b: 0, a: 1}
   colorAcierto: {r: 0.2, g: 1, b: 0.35, a: 1}
@@ -188,8 +188,16 @@ MonoBehaviour:
   rangoInteraccion: 2.2
   duracionFeedbackCorrecto: 1
   materialRango: {fileID: 2100000, guid: e823cd5b5d27c0f4b8256e7c12ee3e6d, type: 2}
+  colorSinCarga: {r: 0.8, g: 0.9, b: 1, a: 1}
+  intensidadLuzGuia: 0.8
+  brilloPilar: 2
+  alturaLuzGuia: 5
+  ajustarRangoAlSuelo: 1
+  capasSuelo:
+    serializedVersion: 2
+    m_Bits: 4294967295
   grosorRango: 0.12
-  alturaRango: 0.08
+  alturaRango: 0.04
   colorRangoVacio: {r: 0.25, g: 0.65, b: 1, a: 0.65}
   colorRangoLleno: {r: 0.2, g: 1, b: 0.45, a: 0.9}
 --- !u!212 &2455248002628156203
