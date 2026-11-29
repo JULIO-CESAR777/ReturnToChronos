@@ -5,6 +5,11 @@ using UnityEngine.Events;
 
 public class PuzzleSecuenciaLuces : MonoBehaviour
 {
+    
+    [Header("Mejoras")]
+    [SerializeField] private SeleccionBuffs seleccionBuffs;
+    
+    
     [Header("Pilares y aparicion")]
     [SerializeField] private LuzPuzzle prefabPilar;
     [SerializeField] private Transform[] puntosAparicion;
@@ -182,10 +187,40 @@ public class PuzzleSecuenciaLuces : MonoBehaviour
 
     private void RecibirAlma(int indice)
     {
-        cargas[indice]++;
-        pilares[indice].MostrarCarga((float)cargas[indice] / Mathf.Max(1, almasPorPilar));
-        cargados = cargas.TrueForAll(carga => carga >= Mathf.Max(1, almasPorPilar));
-        if (cargados) StartCoroutine(ReproducirSecuencia());
+        // Evitamos sobrecargar más allá del máximo.
+        cargas[indice] =
+            Mathf.Min(
+                cargas[indice] + 1,
+                Mathf.Max(1, almasPorPilar)
+            );
+
+
+        // Actualizamos visualmente la carga.
+        pilares[indice].MostrarCarga(
+            (float)cargas[indice] /
+            Mathf.Max(1, almasPorPilar)
+        );
+
+
+        // Comprobamos si TODOS los pilares
+        // de esta ronda están completamente cargados.
+        cargados =
+            cargas.TrueForAll(
+                carga =>
+                    carga >=
+                    Mathf.Max(
+                        1,
+                        almasPorPilar
+                    )
+            );
+
+
+        if (cargados)
+        {
+            StartCoroutine(
+                MostrarMejorasYContinuar()
+            );
+        }
     }
 
     private void GenerarSecuencia()
@@ -276,5 +311,34 @@ public class PuzzleSecuenciaLuces : MonoBehaviour
         if (puntosAparicion == null) return;
         foreach (Transform punto in puntosAparicion)
             if (punto != null) Gizmos.DrawWireSphere(punto.position, radioAbsorcion);
+    }
+    
+    private IEnumerator MostrarMejorasYContinuar()
+    {
+        ocupado = true;
+
+
+        // =====================================================
+        // MOSTRAR CARTAS
+        // =====================================================
+
+        if (seleccionBuffs != null)
+        {
+            seleccionBuffs.MostrarSeleccionBuff();
+
+
+            // Esperamos hasta que el jugador
+            // haya seleccionado una mejora.
+            yield return new WaitUntil(
+                () => !seleccionBuffs.Seleccionando
+            );
+        }
+
+
+        // =====================================================
+        // CONTINUAR PUZZLE
+        // =====================================================
+
+        yield return ReproducirSecuencia();
     }
 }

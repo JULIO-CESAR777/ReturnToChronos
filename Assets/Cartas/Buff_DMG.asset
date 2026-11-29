@@ -12,11 +12,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b4a34a404aefe4f4f9a04af79a31c7c7, type: 3}
   m_Name: Buff_DMG
   m_EditorClassIdentifier: Assembly-CSharp::CartaBuff
-  nombre: Furia raaaa
-  descripcion: "mas da\xF1o mas velocidad de ataque"
+  nombre: Furia
+  descripcion: "+20% da\xF1o\n+15% velocidad de ataque\n+10% movimiento"
   icono: {fileID: 0}
   efectos:
   - tipo: 0
     valor: 15
   - tipo: 1
     valor: 15
+  - tipo: 2
+    valor: 10
