@@ -21,6 +21,12 @@ public class Teletransportador : MonoBehaviour
 
     public void Teletransportar()
     {
+        if (jugador != null && jugador.TryGetComponent(out VidaJugador vida) && vida.Gestor != null)
+        {
+            vida.Gestor.CompletarRonda();
+            return;
+        }
+
         if (jugador == null || destino == null)
             return;
 

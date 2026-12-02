@@ -26,6 +26,153 @@ public class LuzPuzzle : MonoBehaviour
     [Header("Feedback")]
     [SerializeField] private float duracionFeedbackCorrecto = 1f;
 
+    [Header("Rango de almas")]
+    [SerializeField] private Material materialRango;
+    [Min(0.01f)] [SerializeField] private float grosorRango = 0.12f;
+    [Tooltip("Separacion sobre el suelo detectado (o la base del sprite), en unidades del mundo.")]
+    [SerializeField] private float alturaRango = 0.04f;
+    [SerializeField] private Color colorRangoVacio = new Color(0.25f, 0.65f, 1f, 0.65f);
+    [SerializeField] private Color colorRangoLleno = new Color(0.2f, 1f, 0.45f, 0.9f);
+
+    [Header("Visibilidad del pilar")]
+    [Tooltip("Color de la luz guia mientras el sprite permanece apagado.")]
+    [SerializeField] private Color colorSinCarga = new Color(0.7f, 0.85f, 1f, 1f);
+    [Min(0f)] [SerializeField] private float intensidadLuzGuia = 0.8f;
+
+    [Min(1f)] [SerializeField] private float brilloPilar = 2f;
+    [Min(0f)] [SerializeField] private float alturaLuzGuia = 5f;
+    [Tooltip("Busca el suelo bajo el pilar; Altura Rango queda como separacion sobre ese suelo.")]
+    [SerializeField] private bool ajustarRangoAlSuelo = true;
+    [SerializeField] private LayerMask capasSuelo = ~0;
+
+    private const int SegmentosRango = 96;
+    private float radioRango;
+    private Vector3 centroRango;
+    private Vector3 posicionPilarAnterior;
+    private float alturaSuelo;
+    private float progresoCarga;
+    private float progresoMostrado;
+    private float pulsoCarga;
+    private bool rangoVisible;
+    private LineRenderer circuloRango;
+    private LineRenderer resplandorRango;
+    private LineRenderer arcoCarga;
+    private Material materialRangoInstancia;
+
+    public void ConfigurarRango(float radio)
+    {
+        if (circuloRango == null)
+        {
+            if (materialRango == null)
+            {
+                Debug.LogWarning("Asigna Material Rango en el prefab del pilar para mostrar su alcance.", this);
+                return;
+            }
+            materialRangoInstancia = new Material(materialRango);
+            if (materialRangoInstancia.HasProperty("_Cull")) materialRangoInstancia.SetFloat("_Cull", 0f);
+            if (materialRangoInstancia.HasProperty("_BaseMap"))
+                materialRangoInstancia.SetTexture("_BaseMap", Texture2D.whiteTexture);
+            if (materialRangoInstancia.HasProperty("_MainTex"))
+                materialRangoInstancia.SetTexture("_MainTex", Texture2D.whiteTexture);
+            circuloRango = CrearLineaRango("Limite de absorcion", true);
+            resplandorRango = CrearLineaRango("Resplandor del rango", true);
+            arcoCarga = CrearLineaRango("Progreso de almas", false);
+        }
+        radioRango = Mathf.Max(0.01f, radio);
+        rangoVisible = true;
+        ActualizarRango(true);
+    }
+
+    private LineRenderer CrearLineaRango(string nombre, bool cerrado)
+    {
+        var objeto = new GameObject(nombre);
+        objeto.transform.SetParent(transform, false);
+        var linea = objeto.AddComponent<LineRenderer>();
+        linea.sharedMaterial = materialRangoInstancia;
+        linea.useWorldSpace = true;
+        linea.loop = cerrado;
+        // La cinta queda horizontal, sin girarse hacia la camara.
+        linea.alignment = LineAlignment.TransformZ;
+        linea.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        linea.receiveShadows = false;
+        linea.numCornerVertices = 2;
+        linea.numCapVertices = 4;
+        return linea;
+    }
+
+    private void BuscarSuelo()
+    {
+        alturaSuelo = renderizadorObjetivo != null ? renderizadorObjetivo.bounds.min.y : transform.position.y;
+        if (!ajustarRangoAlSuelo) return;
+        float distancia = float.PositiveInfinity;
+        foreach (RaycastHit impacto in Physics.RaycastAll(transform.position + Vector3.up * 2f,
+                     Vector3.down, 40f, capasSuelo, QueryTriggerInteraction.Ignore))
+        {
+            if (impacto.collider.transform.IsChildOf(transform) || impacto.rigidbody != null ||
+                impacto.normal.y < 0.6f || impacto.distance >= distancia ||
+                impacto.collider.GetComponentInParent<VidaJugador>() != null ||
+                impacto.collider.GetComponentInParent<VidaEnemigo>() != null) continue;
+            alturaSuelo = impacto.point.y;
+            distancia = impacto.distance;
+        }
+    }
+
+    private void LateUpdate() => ActualizarRango();
+
+    private void ActualizarRango(bool forzar = false)
+    {
+        if (circuloRango == null) return;
+        bool mover = forzar || transform.position != posicionPilarAnterior;
+        if (mover)
+        {
+            BuscarSuelo();
+            posicionPilarAnterior = transform.position;
+        }
+        Vector3 centro = new Vector3(transform.position.x, alturaSuelo + alturaRango, transform.position.z);
+        if (mover || centro != centroRango)
+        {
+            centroRango = centro;
+            DibujarArco(circuloRango, radioRango, 1f, centro);
+            DibujarArco(resplandorRango, radioRango, 1f, centro - Vector3.up * 0.005f);
+        }
+        // El billboard del sprite no debe inclinar las lineas ni mover la luz guia.
+        Quaternion horizontal = Quaternion.Euler(90f, 0f, 0f);
+        circuloRango.transform.rotation = horizontal;
+        resplandorRango.transform.rotation = horizontal;
+        arcoCarga.transform.rotation = horizontal;
+        if (luzObjetivo != null)
+        {
+            luzObjetivo.transform.position = centro + Vector3.up * alturaLuzGuia;
+            luzObjetivo.transform.rotation = horizontal;
+        }
+
+        pulsoCarga = Mathf.MoveTowards(pulsoCarga, 0f, Time.deltaTime * 2f);
+        progresoMostrado = Mathf.MoveTowards(progresoMostrado, progresoCarga, Time.deltaTime * 2f);
+        Color color = Color.Lerp(colorRangoVacio, colorRangoLleno, progresoMostrado);
+        circuloRango.startColor = circuloRango.endColor = color;
+        circuloRango.widthMultiplier = grosorRango * (1f + pulsoCarga * 0.6f);
+        color.a *= 0.18f + pulsoCarga * 0.15f;
+        resplandorRango.startColor = resplandorRango.endColor = color;
+        resplandorRango.widthMultiplier = grosorRango * (4f + pulsoCarga * 2f);
+        arcoCarga.startColor = arcoCarga.endColor = colorRangoLleno;
+        arcoCarga.widthMultiplier = grosorRango * 1.5f;
+        DibujarArco(arcoCarga, Mathf.Max(0.01f, radioRango - grosorRango * 3f),
+            progresoMostrado, centro + Vector3.up * 0.005f);
+        circuloRango.enabled = resplandorRango.enabled = rangoVisible;
+        arcoCarga.enabled = rangoVisible && progresoMostrado > 0f;
+    }
+
+    private static void DibujarArco(LineRenderer linea, float radio, float progreso, Vector3 centro)
+    {
+        int segmentos = Mathf.Max(1, Mathf.CeilToInt(SegmentosRango * progreso));
+        linea.positionCount = linea.loop ? segmentos : segmentos + 1;
+        for (int i = 0; i < linea.positionCount; i++)
+        {
+            float angulo = i * Mathf.PI * 2f * progreso / segmentos - Mathf.PI * 0.5f;
+            linea.SetPosition(i, centro + new Vector3(Mathf.Cos(angulo), 0f, Mathf.Sin(angulo)) * radio);
+        }
+    }
+
     private Coroutine feedbackSeleccionado;
     private Material materialObjetivo;
     private PuzzleSecuenciaLuces puzzle;
@@ -47,7 +194,7 @@ public class LuzPuzzle : MonoBehaviour
         if (renderizadorObjetivo == null)
             renderizadorObjetivo = GetComponentInChildren<Renderer>();
 
-        if (renderizadorObjetivo != null)
+        if (renderizadorObjetivo != null && materialObjetivo == null)
             materialObjetivo = renderizadorObjetivo.material;
 
         MostrarApagado();
@@ -127,6 +274,21 @@ public class LuzPuzzle : MonoBehaviour
         MostrarApagado();
     }
 
+    public void MostrarCarga(float progreso)
+    {
+        progreso = Mathf.Clamp01(progreso);
+        if (progreso > progresoCarga) pulsoCarga = 1f;
+        progresoCarga = progreso;
+        if (progreso <= 0f) progresoMostrado = 0f;
+        rangoVisible = true;
+        CancelarFeedback();
+        // El halo muestra el avance; el sprite se ilumina al completar la carga.
+        AplicarVisual(progreso >= 1f ? colorReposo : colorApagado,
+            progreso >= 1f ? 1.2f : 0f);
+    }
+
+    private void OnDisable() => ReiniciarInteraccion();
+
     public void MostrarPista()
     {
         CancelarFeedback();
@@ -147,6 +309,10 @@ public class LuzPuzzle : MonoBehaviour
 
     public void MostrarAcierto()
     {
+        rangoVisible = false;
+        if (circuloRango != null) circuloRango.enabled = false;
+        if (resplandorRango != null) resplandorRango.enabled = false;
+        if (arcoCarga != null) arcoCarga.enabled = false;
         CancelarFeedback();
         AplicarVisual(colorAcierto, 5f);
     }
@@ -178,14 +344,17 @@ public class LuzPuzzle : MonoBehaviour
 
         if (luzObjetivo != null)
         {
-            luzObjetivo.color = color;
-            luzObjetivo.intensity = intensidad * multiplicadorIntensidadLuz;
-            luzObjetivo.enabled = encendida;
+            luzObjetivo.color = intensidad < intensidadLuzGuia ? colorSinCarga : color;
+            luzObjetivo.intensity = Mathf.Max(intensidad, intensidadLuzGuia) * multiplicadorIntensidadLuz;
+            luzObjetivo.enabled = luzObjetivo.intensity > 0f;
         }
 
         if (materialObjetivo != null)
         {
-            materialObjetivo.color = color;
+            // Sprite-Unlit no recibe luces 3D: darle brillo propio preservando su transparencia.
+            Color tinte = color * (encendida ? brilloPilar : 1f);
+            tinte.a = color.a;
+            materialObjetivo.color = tinte;
 
             if (materialObjetivo.HasProperty("_EmissionColor"))
             {
@@ -222,6 +391,7 @@ public class LuzPuzzle : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (materialRangoInstancia != null) Destroy(materialRangoInstancia);
         CancelarFeedback();
         if (materialObjetivo != null)
         {

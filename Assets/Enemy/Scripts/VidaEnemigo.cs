@@ -7,6 +7,10 @@ public class VidaEnemigo : MonoBehaviour
     [Header("Vida")]
     [SerializeField] private int vidaMaxima = 100;
 
+    [Header("Drop de vida")]
+    [Range(0f, 100f)] [SerializeField] private float probabilidadDropVida = 20f;
+    [SerializeField] private VidaRecogible prefabVida;
+
     [Header("Efectos de muerte")]
     [SerializeField] private ParticleSystem particulasMuerte;
     [SerializeField] private Transform puntoParticulas;
@@ -72,12 +76,26 @@ public class VidaEnemigo : MonoBehaviour
         destello = null;
     }
 
+    private void SoltarVida(GeneradorEnemigos generador)
+    {
+        float probabilidad = Mathf.Clamp(probabilidadDropVida, 0f, 100f);
+        if (prefabVida == null || probabilidad <= 0f ||
+            (probabilidad < 100f && Random.value >= probabilidad / 100f)) return;
+
+        VidaRecogible vida = Instantiate(prefabVida, transform.position, Quaternion.identity);
+        vida.ColocarEnSuelo(transform.position);
+        if (generador != null) generador.RegistrarRecogible(vida);
+    }
+
     private void Morir()
     {
         if (estaMuerto)
             return;
 
         estaMuerto = true;
+        var rastreador = GetComponent<RastreadorEnemigoGenerado>();
+        SoltarVida(rastreador != null ? rastreador.Duenio : null);
+        PuzzleSecuenciaLuces.EntregarAlma(transform.position, rastreador != null ? rastreador.Duenio : null);
 
         Debug.Log(gameObject.name + " murió.");
 

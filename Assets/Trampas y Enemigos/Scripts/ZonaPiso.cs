@@ -4,9 +4,9 @@ using UnityEngine;
 public class ZonaPiso : MonoBehaviour
 {
     [SerializeField] private PuzzleSecuenciaLuces puzzle;
-    [SerializeField] private GeneradorPlaca generadorPlaca;
     [SerializeField] private GeneradorEnemigos[] generadores = new GeneradorEnemigos[0];
     private GestorPisos gestor;
+    public bool Resuelta => puzzle != null && puzzle.Resuelto;
 
     private void Reset() => GetComponent<BoxCollider>().isTrigger = true;
 
@@ -14,7 +14,6 @@ public class ZonaPiso : MonoBehaviour
     {
         gestor = coordinador;
         if (puzzle != null) puzzle.ConfigurarZona(generadores);
-        if (generadorPlaca != null) generadorPlaca.ControladoPorZona = true;
         foreach (var generador in generadores)
         {
             if (generador == null) continue;
@@ -37,7 +36,15 @@ public class ZonaPiso : MonoBehaviour
     public void IniciarIntento()
     {
         if (puzzle != null) puzzle.IniciarIntento();
-        if (generadorPlaca != null) generadorPlaca.SpawnearPlaca();
+        foreach (var generador in generadores)
+            if (generador != null) generador.IniciarIntento();
+    }
+
+    public void IniciarSiguienteRonda()
+    {
+        foreach (var generador in generadores)
+            if (generador != null) generador.FinalizarIntento();
+        if (puzzle != null) puzzle.IniciarSiguienteRonda();
         foreach (var generador in generadores)
             if (generador != null) generador.IniciarIntento();
     }
@@ -45,7 +52,6 @@ public class ZonaPiso : MonoBehaviour
     public void FinalizarIntento()
     {
         if (puzzle != null) puzzle.FinalizarIntento();
-        if (generadorPlaca != null) generadorPlaca.RetirarPlaca();
         foreach (var generador in generadores)
             if (generador != null) generador.FinalizarIntento();
     }

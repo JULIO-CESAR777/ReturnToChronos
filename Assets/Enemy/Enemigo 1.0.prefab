@@ -173,7 +173,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemigoSeguirJugador
   jugador: {fileID: 0}
-  velocidad: 3.5
+  velocidad: 5.5
   distanciaDetenerse: 1.2
   velocidadRotacion: 10
   bloquearEjeY: 1
@@ -190,8 +190,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::VidaEnemigo
   vidaMaxima: 50
+  probabilidadDropVida: 15
+  prefabVida: {fileID: 1004, guid: c59e70121926d0dcf6c5b56440228cc4, type: 3}
   particulasMuerte: {fileID: 6280281539998945384, guid: f78aaaec3b393e24ca74cd6de8194347, type: 3}
   puntoParticulas: {fileID: 1653918691375214171}
+  tiempoEmision: 0.5
+  tiempoMaximoEfecto: 5
 --- !u!54 &5262010600938627638
 Rigidbody:
   m_ObjectHideFlags: 0

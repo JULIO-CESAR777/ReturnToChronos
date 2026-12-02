@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 8595491574827615022}
   - component: {fileID: 8781367345543150656}
   - component: {fileID: 303052255996421168}
+  - component: {fileID: 5627641248147616558}
   m_Layer: 0
   m_Name: P_Rock_4
   m_TagString: Untagged
@@ -105,3 +106,24 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SpriteBillboard
   camara: {fileID: 0}
+--- !u!65 &5627641248147616558
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7079396736481020393}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 11.012516, y: 10.024833, z: 0.2}
+  m_Center: {x: 0.36766243, y: 0.5220132, z: 0}

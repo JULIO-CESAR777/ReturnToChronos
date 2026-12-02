@@ -16,6 +16,7 @@ public class GeneradorEnemigos : MonoBehaviour
     [Tooltip("Si el puzzle llama a DetenerGeneracion, tambien elimina a los enemigos que ya estan en escena.")]
     [SerializeField] bool eliminarVivosAlDetener;
 
+    GameObject contenedorRecogibles;
     float temporizador;
     readonly List<GameObject> enemigosVivos = new List<GameObject>();
 
@@ -101,11 +102,28 @@ public class GeneradorEnemigos : MonoBehaviour
         RetirarEnemigos();
     }
 
+    public void RegistrarRecogible(VidaRecogible recogible)
+    {
+        if (recogible == null) return;
+        if (contenedorRecogibles == null)
+        {
+            contenedorRecogibles = new GameObject("Vida de la ronda");
+            contenedorRecogibles.transform.SetParent(transform, false);
+        }
+        recogible.transform.SetParent(contenedorRecogibles.transform, true);
+    }
+
     public void FinalizarIntento()
     {
         generarActivo = false;
         temporizador = 0f;
         RetirarEnemigos();
+        if (contenedorRecogibles != null)
+        {
+            contenedorRecogibles.SetActive(false);
+            Destroy(contenedorRecogibles);
+            contenedorRecogibles = null;
+        }
     }
 
     public void IniciarIntento()
@@ -147,6 +165,7 @@ public class GeneradorEnemigos : MonoBehaviour
 public class RastreadorEnemigoGenerado : MonoBehaviour
 {
     GeneradorEnemigos duenio;
+    public GeneradorEnemigos Duenio => duenio;
 
     public void Vincular(GeneradorEnemigos generador)
     {

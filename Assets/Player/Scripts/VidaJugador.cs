@@ -49,7 +49,7 @@ public class VidaJugador : MonoBehaviour
         Vector3 posicionAtacante
     )
     {
-        if (invulnerable || vidaActual == 0)
+        if (invulnerable || vidaActual == 0 || (Gestor != null && Gestor.EnTransicion))
             return;
 
         if (cantidad <= 0)
@@ -109,6 +109,15 @@ public class VidaJugador : MonoBehaviour
     }
 
     
+    public bool Curar(int cantidad)
+    {
+        if (cantidad <= 0 || vidaActual <= 0 || vidaActual >= vidaMaxima ||
+            (Gestor != null && Gestor.EnTransicion)) return false;
+        vidaActual += Mathf.Min(cantidad, vidaMaxima - vidaActual);
+        ActualizarBarraVida();
+        return true;
+    }
+
     private void ActualizarBarraVida()
     {
         if (imagenVida == null)
@@ -127,6 +136,33 @@ public class VidaJugador : MonoBehaviour
         );
 
         invulnerable = false;
+    }
+    
+    public void AumentarVidaMaxima(
+        int cantidad
+    )
+    {
+        if (cantidad <= 0)
+            return;
+
+        vidaMaxima += cantidad;
+
+        // También curamos la cantidad
+        // de vida máxima obtenida.
+        vidaActual += cantidad;
+
+        vidaActual =
+            Mathf.Min(
+                vidaActual,
+                vidaMaxima
+            );
+
+        ActualizarBarraVida();
+
+        Debug.Log(
+            "Vida máxima: " +
+            vidaMaxima
+        );
     }
 
     private void Morir()
