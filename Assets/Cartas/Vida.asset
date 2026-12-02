@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CartaBuff
   nombre: "Coraz\xF3n Tit\xE1nico"
   descripcion: "+30 Vida m\xE1xima"
-  icono: {fileID: 0}
+  icono: {fileID: 21300000, guid: 976839c539ee59d4cba2aa463c2fe463, type: 3}
   efectos:
   - tipo: 3
     valor: 30
