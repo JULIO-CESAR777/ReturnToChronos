@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: Buff_Movimiento
   m_EditorClassIdentifier: Assembly-CSharp::CartaBuff
   nombre: PiesLigero
-  descripcion: +25% velocidad de movimiento
-  icono: {fileID: 21300000, guid: d39f1b50abdb0654593d657060eca6a5, type: 3}
+  descripcion: 
+  icono: {fileID: 21300000, guid: 827570f2032b80d4f964585161414283, type: 3}
   efectos:
   - tipo: 2
     valor: 25

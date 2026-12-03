@@ -13054,8 +13054,16 @@ MonoBehaviour:
   - {fileID: 104093060}
   - {fileID: 237779761}
   - {fileID: 970913297}
-  limitesMapaPulso: {fileID: 1394458741}
   maximoPilares: 4
+  factorVidaPorCiclo: 1.5
+  activarPulsos: 1
+  intervaloPulso: 8
+  avisoPulso: 1.2
+  alcancePulso: 25
+  limitesMapaPulso: {fileID: 1394458741}
+  velocidadPulso: 10
+  danioPulso: 20
+  alturaPulso: 0.6
   luces:
   - {fileID: 0}
   - {fileID: 0}
