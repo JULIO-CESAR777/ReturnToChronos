@@ -17,6 +17,7 @@ public class GeneradorEnemigos : MonoBehaviour
     [SerializeField] bool eliminarVivosAlDetener;
 
     GameObject contenedorRecogibles;
+    public float MultiplicadorVida { get; set; } = 1f;
     float temporizador;
     readonly List<GameObject> enemigosVivos = new List<GameObject>();
 
@@ -80,6 +81,8 @@ public class GeneradorEnemigos : MonoBehaviour
 
         GameObject enemigo = Instantiate(prefabEnemigo, punto.position, punto.rotation);
         enemigosVivos.Add(enemigo);
+        var vida = enemigo.GetComponent<VidaEnemigo>();
+        if (vida != null) vida.EscalarVida(MultiplicadorVida);
 
         EnemigoSeguirJugador seguimiento = enemigo.GetComponent<EnemigoSeguirJugador>();
         if (seguimiento != null && jugador != null)

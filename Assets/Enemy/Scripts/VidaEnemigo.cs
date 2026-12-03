@@ -27,6 +27,13 @@ public class VidaEnemigo : MonoBehaviour
     private int vidaActual;
     private bool estaMuerto = false;
 
+    public void EscalarVida(float multiplicador)
+    {
+        // Limite numerico para evitar desbordar int en partidas muy largas.
+        double escalada = (double)vidaMaxima * Mathf.Max(1f, multiplicador);
+        vidaActual = vidaMaxima = (int)System.Math.Min(int.MaxValue, System.Math.Ceiling(escalada));
+    }
+
     private void Awake()
     {
         vidaActual = vidaMaxima;

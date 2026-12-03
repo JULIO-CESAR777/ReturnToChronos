@@ -273,6 +273,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4fed14e881e99cd4eb123b2adf12726d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CartaBuffUI
+  fuenteTitulo: {fileID: 11400000, guid: 016f3a91f417a1c45aa5d29c5e735df9, type: 2}
   textoNombre: {fileID: 3005504327396620056}
   textoDescripcion: {fileID: 6229257795008495065}
   icono: {fileID: 5340377830321294346}

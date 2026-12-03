@@ -13,7 +13,20 @@ public class PuzzleSecuenciaLuces : MonoBehaviour
     [Header("Pilares y aparicion")]
     [SerializeField] private LuzPuzzle prefabPilar;
     [SerializeField] private Transform[] puntosAparicion;
-    [Min(1)] [SerializeField] private int maximoPilares = 3;
+    [Range(1, 4)] [SerializeField] private int maximoPilares = 4;
+    [Min(1.01f)] [SerializeField] private float factorVidaPorCiclo = 1.5f;
+    [Header("Ondas de los pilares")]
+    [SerializeField] private bool activarPulsos = true;
+    [Min(1f)] [SerializeField] private float intervaloPulso = 8f;
+    [Min(0.2f)] [SerializeField] private float avisoPulso = 1.2f;
+    [Min(1f)] [SerializeField] private float alcancePulso = 25f;
+    [Tooltip("Calcula el alcance hasta el extremo mas lejano de los colliders del mapa. Alcance Pulso queda como minimo.")]
+    [SerializeField] private Transform limitesMapaPulso;
+    [Min(0.1f)] [SerializeField] private float velocidadPulso = 10f;
+    [Min(1)] [SerializeField] private int danioPulso = 20;
+    [Min(0.1f)] [SerializeField] private float alturaPulso = 0.6f;
+    private int ronda = 1;
+    public int CicloActual => (ronda - 1) / Mathf.Clamp(maximoPilares, 1, 4) + 1;
     [Tooltip("Pilares antiguos. Sus posiciones sirven mientras configuras los puntos de aparicion.")]
     [SerializeField] private LuzPuzzle[] luces;
 
@@ -96,13 +109,21 @@ public class PuzzleSecuenciaLuces : MonoBehaviour
             if (luz != null) luz.gameObject.SetActive(false);
     }
 
-    public void IniciarIntento() => PrepararRonda(1);
+    public void IniciarIntento() { ronda = 1; PrepararRonda(1); }
 
-    public void IniciarSiguienteRonda() => PrepararRonda(Mathf.Min(pilares.Count + 1, Mathf.Max(1, maximoPilares)));
+    public void IniciarSiguienteRonda()
+    {
+        ronda++;
+        PrepararRonda((ronda - 1) % Mathf.Clamp(maximoPilares, 1, 4) + 1);
+    }
 
     private void PrepararRonda(int cantidad)
     {
         FinalizarIntento();
+        maximoPilares = Mathf.Clamp(maximoPilares, 1, 4);
+        if (generadoresEnemigos != null)
+            foreach (var generador in generadoresEnemigos)
+                if (generador != null) generador.MultiplicadorVida = Mathf.Pow(Mathf.Max(1.01f, factorVidaPorCiclo), CicloActual - 1);
         PrepararPosiciones();
         OcultarPilaresAnteriores();
         if (prefabPilar == null || posiciones.Count < Mathf.Max(1, maximoPilares))
@@ -118,6 +139,7 @@ public class PuzzleSecuenciaLuces : MonoBehaviour
         }
         intentoActivo = true;
         for (int i = 0; i < cantidad; i++) AgregarPilar();
+        StartCoroutine(CicloPulsos());
     }
 
     public void FinalizarIntento()
@@ -138,6 +160,44 @@ public class PuzzleSecuenciaLuces : MonoBehaviour
         pilares.Clear();
         cargas.Clear();
         if (puertaOBarrera != null) puertaOBarrera.SetActive(false);
+    }
+
+    private bool PuedeEmitirPulso() => intentoActivo && !resuelto && !ocupado &&
+        (seleccionBuffs == null || !seleccionBuffs.Seleccionando);
+
+    private float CalcularAlcancePulso(Vector3 origen)
+    {
+        float alcance = alcancePulso;
+        if (limitesMapaPulso == null) return alcance;
+        foreach (Collider suelo in limitesMapaPulso.GetComponentsInChildren<Collider>())
+        {
+            if (!suelo.enabled || suelo.isTrigger || suelo.attachedRigidbody != null) continue;
+            Bounds bounds = suelo.bounds;
+            float dx = Mathf.Max(Mathf.Abs(bounds.min.x - origen.x), Mathf.Abs(bounds.max.x - origen.x));
+            float dz = Mathf.Max(Mathf.Abs(bounds.min.z - origen.z), Mathf.Abs(bounds.max.z - origen.z));
+            alcance = Mathf.Max(alcance, Mathf.Sqrt(dx * dx + dz * dz) + 2f);
+        }
+        return alcance;
+    }
+
+    private IEnumerator CicloPulsos()
+    {
+        var jugador = FindFirstObjectByType<VidaJugador>();
+        while (intentoActivo)
+        {
+            float tiempo = 0f;
+            while (tiempo < Mathf.Max(1f, intervaloPulso))
+            {
+                if (PuedeEmitirPulso() && activarPulsos) tiempo += Time.deltaTime;
+                yield return null;
+            }
+            if (PuedeEmitirPulso() && pilares.Count > 0 && jugador != null)
+            {
+                LuzPuzzle emisor = pilares[Random.Range(0, pilares.Count)];
+                yield return emisor.EmitirPulso(jugador, avisoPulso, CalcularAlcancePulso(emisor.transform.position),
+                    velocidadPulso, danioPulso, alturaPulso, PuedeEmitirPulso);
+            }
+        }
     }
 
     private void AgregarPilar()

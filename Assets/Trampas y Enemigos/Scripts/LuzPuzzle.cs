@@ -173,6 +173,57 @@ public class LuzPuzzle : MonoBehaviour
         }
     }
 
+    public IEnumerator EmitirPulso(VidaJugador jugador, float aviso, float alcance,
+        float velocidad, int danio, float altura, System.Func<bool> puedeContinuar)
+    {
+        if (materialRangoInstancia == null) yield break;
+        var onda = CrearLineaRango("Onda peligrosa", true);
+        Vector3 centro = centroRango;
+        float tiempo = 0f;
+        bool golpeado = false;
+        var cuerpo = jugador.GetComponent<CharacterController>();
+        var colision = jugador.GetComponent<Collider>();
+        float distanciaAnterior = Vector2.Distance(new Vector2(jugador.transform.position.x, jugador.transform.position.z),
+            new Vector2(centro.x, centro.z));
+        while (tiempo < aviso && puedeContinuar())
+        {
+            onda.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            onda.widthMultiplier = 0.15f + 0.15f * Mathf.Abs(Mathf.Sin(tiempo * 12f));
+            onda.startColor = onda.endColor = new Color(1f, 0.55f, 0.05f, 1f);
+            DibujarArco(onda, 1.5f, 1f, centro);
+            tiempo += Time.deltaTime;
+            yield return null;
+        }
+        distanciaAnterior = Vector2.Distance(new Vector2(jugador.transform.position.x, jugador.transform.position.z),
+            new Vector2(centro.x, centro.z));
+        float radio = 0f;
+        while (radio < alcance && puedeContinuar())
+        {
+            if (Time.deltaTime <= 0f) { yield return null; continue; }
+            float anterior = radio;
+            radio = Mathf.Min(alcance, radio + Mathf.Max(0.1f, velocidad) * Time.deltaTime);
+            onda.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            onda.widthMultiplier = 0.35f;
+            onda.startColor = onda.endColor = new Color(1f, 0.15f, 0.03f, 1f);
+            DibujarArco(onda, radio, 1f, centro);
+            Vector3 posicion = jugador.transform.position;
+            float distancia = Vector2.Distance(new Vector2(posicion.x, posicion.z), new Vector2(centro.x, centro.z));
+            float margen = cuerpo != null ? cuerpo.radius * Mathf.Max(jugador.transform.lossyScale.x, jugador.transform.lossyScale.z) : 0.4f;
+            bool cruza = Mathf.Min(distanciaAnterior - anterior, distancia - radio) <= margen + 0.2f &&
+                         Mathf.Max(distanciaAnterior - anterior, distancia - radio) >= -margen - 0.2f;
+            float pies = colision != null ? colision.bounds.min.y : posicion.y;
+            if (!golpeado && cruza && pies <= centro.y + altura &&
+                (colision == null || colision.bounds.max.y >= centro.y))
+            {
+                golpeado = true;
+                jugador.RecibirDanio(danio, centro);
+            }
+            distanciaAnterior = distancia;
+            yield return null;
+        }
+        if (onda != null) Destroy(onda.gameObject);
+    }
+
     private Coroutine feedbackSeleccionado;
     private Material materialObjetivo;
     private PuzzleSecuenciaLuces puzzle;

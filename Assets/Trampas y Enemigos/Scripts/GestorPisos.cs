@@ -11,6 +11,7 @@ public class GestorPisos : MonoBehaviour
 
     public bool EnTransicion { get; private set; }
     public int RondaActual { get; private set; } = 1;
+    public int MejorRonda { get; private set; }
     private VidaJugador vida;
     private ControladorJugador movimiento;
     private AtaqueJugador ataque;
@@ -22,6 +23,7 @@ public class GestorPisos : MonoBehaviour
 
     private void Awake()
     {
+        MejorRonda = PlayerPrefs.GetInt("Chronos.MejorRonda", 1);
         if (jugador == null || zona == null || puntoReaparicion == null ||
             !jugador.TryGetComponent(out vida))
         {
@@ -76,6 +78,12 @@ public class GestorPisos : MonoBehaviour
         if (victoria)
         {
             RondaActual++;
+            if (RondaActual > MejorRonda)
+            {
+                MejorRonda = RondaActual;
+                PlayerPrefs.SetInt("Chronos.MejorRonda", MejorRonda);
+                PlayerPrefs.Save();
+            }
             zona.IniciarSiguienteRonda();
         }
         else
@@ -89,6 +97,12 @@ public class GestorPisos : MonoBehaviour
         yield return null;
         yield return Fundir(1f, 0f);
         RestaurarControles();
+    }
+
+    private void OnGUI()
+    {
+        GUI.Label(new Rect(Screen.width - 240f, 16f, 230f, 50f),
+            "Ronda " + RondaActual + "   |   Mejor ronda: " + MejorRonda);
     }
 
     private void CrearFundido()

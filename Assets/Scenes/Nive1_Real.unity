@@ -13054,7 +13054,8 @@ MonoBehaviour:
   - {fileID: 104093060}
   - {fileID: 237779761}
   - {fileID: 970913297}
-  maximoPilares: 3
+  limitesMapaPulso: {fileID: 1394458741}
+  maximoPilares: 4
   luces:
   - {fileID: 0}
   - {fileID: 0}
